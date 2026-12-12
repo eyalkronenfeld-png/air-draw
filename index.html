@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Air Draw</title>
+<meta name="theme-color" content="#0b0a14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0a14;color:#fff;font:16px/1.45 Fredoka,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+video,#over{position:fixed;inset:0;width:100%;height:100%}
+video{object-fit:cover;opacity:var(--cam,.5);filter:saturate(.75);transition:opacity .3s}
+video.mirror{transform:scaleX(-1)}
+#paint{position:fixed;left:0;top:0;pointer-events:none}
+#over{cursor:crosshair;touch-action:none}
+
+.rail{position:fixed;top:0;bottom:0;z-index:5;display:flex;flex-direction:column;justify-content:safe center;align-items:center;gap:clamp(4px,1.2vh,12px);overflow-y:auto;scrollbar-width:none;
+  padding:max(12px,env(safe-area-inset-top)) 12px max(64px,calc(env(safe-area-inset-bottom) + 56px))}
+.rail::-webkit-scrollbar{display:none}
+#colors{left:0;padding-left:max(10px,env(safe-area-inset-left));background:linear-gradient(90deg,rgba(11,10,20,.85),rgba(11,10,20,0))}
+#tools{right:0;padding-right:max(10px,env(safe-area-inset-right));background:linear-gradient(270deg,rgba(11,10,20,.85),rgba(11,10,20,0))}
+
+.sw{--p:0;flex:none;width:var(--sw);height:var(--sw);border-radius:50%;border:3px solid rgba(255,255,255,.22);background:var(--c);cursor:pointer;position:relative;padding:0;transition:transform .15s,border-color .15s,box-shadow .15s}
+.sw.rb{background:conic-gradient(#ff3b3b,#ffe23b,#3bea6a,#2ee6ff,#3b6bff,#ff4fd8,#ff3b3b)}
+.sw::after{content:"";position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(#fff calc(var(--p)*360deg),transparent 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))}
+.sw.on{border-color:#fff;transform:scale(1.14);box-shadow:0 0 20px 2px var(--g,var(--c))}
+.hot{transform:scale(1.1)}
+:root{--sw:clamp(30px,min(7vh,11vw),68px);--tl:clamp(38px,min(7.6vh,12.5vw),74px)}
+
+.tool{--p:0;flex:none;width:var(--tl);height:var(--tl);border-radius:30%;background:rgba(24,22,40,.85);border:3px solid rgba(255,255,255,.18);color:#fff;display:grid;place-items:center;cursor:pointer;position:relative;overflow:hidden;padding:0;font:600 11px Fredoka,sans-serif;transition:transform .15s,border-color .15s}
+.tool::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--p)*100%);background:rgba(255,255,255,.3)}
+.tool svg{width:44%;height:44%;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;margin-bottom:12%}
+.tool .dot{border-radius:50%;background:#fff;margin-bottom:12%}
+.tool small{position:absolute;bottom:4%;left:0;right:0;font-size:10px;opacity:.8;text-align:center}
+.tool.on{border-color:#ff4fd8;background:rgba(255,79,216,.28)}
+.tool[hidden]{display:none}
+
+#pill{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;padding:8px 16px;border-radius:99px;background:rgba(24,22,40,.88);border:2px solid rgba(255,255,255,.15);font-weight:600;font-size:15px;white-space:nowrap;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 2*var(--tl) - 40px);overflow:hidden}
+#pill span{overflow:hidden;text-overflow:ellipsis}
+.fingers{display:flex;align-items:flex-end;gap:3px;height:20px;flex:none}
+.fingers b{width:5px;height:9px;border-radius:3px;background:rgba(255,255,255,.25);transition:height .1s,background .1s}
+.fingers b:nth-child(2){margin-bottom:0}
+.fingers b.up{height:20px;background:#fff}
+#pill.draw .fingers b.up{background:#3bea6a}
+#pill.hover .fingers b.up{background:#2ee6ff}
+
+#intro{position:fixed;inset:0;z-index:10;display:grid;place-items:center;overflow:auto;background:radial-gradient(circle at 30% 15%,#3a1460,#0b0a14 62%);
+  padding:max(20px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.card{max-width:640px;width:100%;text-align:center}
+h1{font-size:clamp(46px,9vw,80px);line-height:1;margin:0 0 10px;font-weight:700;background:linear-gradient(90deg,#ff4fd8,#ffe23b,#2ee6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card>p{font-size:clamp(16px,2.2vw,18px);opacity:.85;margin:0 auto 22px;max-width:30em}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 26px}
+.how div{background:rgba(255,255,255,.07);border-radius:18px;padding:14px 10px;font-size:14px;line-height:1.35}
+.how b{display:block;font-size:17px;margin:6px 0 2px}
+.how svg{width:48px;height:48px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#start{font:700 21px Fredoka,sans-serif;padding:15px 38px;min-height:54px;border-radius:99px;border:0;background:#ff4fd8;color:#fff;cursor:pointer;box-shadow:0 8px 30px rgba(255,79,216,.45)}
+#start:disabled{opacity:.6;cursor:wait}
+button:focus-visible{outline:3px solid #2ee6ff;outline-offset:3px}
+#msg{margin-top:14px;min-height:1.4em;font-size:15px;opacity:.9}
+#msg a{color:#2ee6ff}
+@media(max-width:620px){
+  .how{grid-template-columns:1fr;gap:8px}
+  .how div{display:flex;align-items:center;gap:14px;text-align:left;padding:10px 14px}
+  .how svg{width:40px;height:40px;flex:none}
+  .how b{margin:0}
+}
+@media(max-width:600px),(max-height:520px){.tool small{display:none}.tool svg,.tool .dot{margin-bottom:0}#pill{font-size:13px;padding:7px 12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<video id="video" class="mirror" playsinline muted autoplay></video>
+<canvas id="paint"></canvas>
+<canvas id="over"></canvas>
+<div class="rail" id="colors"></div>
+<div class="rail" id="tools"></div>
+<div id="pill"><div class="fingers" title="Fingers the camera sees: index, middle, ring, pinky"><b></b><b></b><b></b><b></b></div><span id="mode">Starting…</span></div>
+
+<div id="intro">
+  <div class="card">
+    <h1>Air Draw</h1>
+    <p>Paint in the air with your finger. The camera picture stays on this device — nothing is uploaded.</p>
+    <div class="how">
+      <div><svg viewBox="0 0 48 48"><path d="M20 44V12a4 4 0 0 1 8 0v18"/><path d="M28 26a4 4 0 0 1 8 0v4M36 28a4 4 0 0 1 8 0v6c0 6-4 10-10 10H22l-8-10a4 4 0 0 1 6-5"/></svg><span><b>One finger</b>draws</span></div>
+      <div><svg viewBox="0 0 48 48"><path d="M14 30V10a4 4 0 0 1 8 0v18M22 28V8a4 4 0 0 1 8 0v20"/><path d="M30 28a4 4 0 0 1 8 0v6c0 6-4 10-10 10H18l-8-10a4 4 0 0 1 6-5"/></svg><span><b>Two fingers (peace sign)</b>moves without drawing</span></div>
+      <div><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="16"/><path d="M24 14v10l7 4"/></svg><span><b>Hold still</b>on a colour or tool to pick it</span></div>
+    </div>
+    <button id="start">Turn on camera</button>
+    <div id="msg"></div>
+  </div>
+</div>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const video = $('#video'), paint = $('#paint'), over = $('#over');
+const pctx = paint.getContext('2d'), octx = over.getContext('2d');
+const pill = $('#pill'), modeEl = $('#mode'), msg = $('#msg'), bars = [...document.querySelectorAll('.fingers b')];
+const MOBILE = matchMedia('(pointer:coarse)').matches;
+
+/* where the hand-tracking files come from: bundled next to the page (desktop app, website), or the CDN when opened as a loose file */
+const LOCAL = location.protocol !== 'file:';
+const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const SRC = LOCAL
+  ? { lib: './vendor/vision_bundle.mjs', wasm: new URL('./vendor/wasm', location.href).href, model: new URL('./vendor/hand_landmarker.task', location.href).href }
+  : { lib: CDN + '/vision_bundle.mjs', wasm: CDN + '/wasm', model: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' };
+
+/* ---------- settings ---------- */
+const COLORS = [['White','#ffffff'],['Red','#ff3b3b'],['Orange','#ff9a1f'],['Yellow','#ffe23b'],['Green','#3bea6a'],['Cyan','#2ee6ff'],['Blue','#3b6bff'],['Purple','#a64bff'],['Pink','#ff4fd8'],['Rainbow','rainbow']];
+const SIZES = [5, 12, 24, 40];
+const CAMS = [[.5,'camera'],[.9,'bright'],[0,'hidden']];
+const st = { color:'#ff3b3b', size:12, erase:false, neon:true, cam:0, facing:'user' };
+try { Object.assign(st, JSON.parse(localStorage.getItem('airdraw') || '{}'), { erase:false }); } catch {}
+const remember = () => { try { localStorage.setItem('airdraw', JSON.stringify(st)); } catch {} };
+
+const I = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
+const TOOLS = [
+  ['size',  'size',   ''],
+  ['erase', 'eraser', I('<path d="M7 21h10M5.5 14.5l7-7 6 6-7 7H9z"/><path d="M12.5 7.5l2-2a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8l-2 2"/>')],
+  ['neon',  'glow',   I('<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="3.5"/>')],
+  ['undo',  'undo',   I('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')],
+  ['clear', 'clear',  I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')],
+  ['save',  'save',   I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')],
+  ['cam',   'camera', I('<path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/>')],
+  ['flip',  'switch', I('<path d="M4 10a8 8 0 0 1 14-4l2 2M20 14a8 8 0 0 1-14 4l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/>')],
+  ['full',  'full',   I('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')],
+];
+$('#colors').innerHTML = COLORS.map(([n,c]) =>
+  `<button class="sw${c==='rainbow'?' rb':''}" data-act="color:${c}" title="${n}" aria-label="${n}" style="--c:${c==='rainbow'?'#fff':c}${c==='rainbow'?';--g:#ff4fd8':''}"></button>`).join('');
+$('#tools').innerHTML = TOOLS.map(([a,l,svg]) =>
+  `<button class="tool" data-act="${a}" id="t-${a}" title="${l}" aria-label="${l}">${svg}<small>${l}</small></button>`).join('');
+$('#t-full').hidden = !document.fullscreenEnabled;
+$('#t-flip').hidden = true;
+
+function refreshUI(){
+  document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', !st.erase && b.dataset.act === 'color:' + st.color));
+  const d = Math.max(5, Math.min(30, st.size * .75));
+  $('#t-size').innerHTML = `<span class="dot" style="width:${d}px;height:${d}px"></span><small>size</small>`;
+  $('#t-erase').classList.toggle('on', st.erase);
+  $('#t-neon').classList.toggle('on', st.neon);
+  $('#t-cam').querySelector('small').textContent = CAMS[st.cam][1];
+  document.documentElement.style.setProperty('--cam', CAMS[st.cam][0]);
+  video.classList.toggle('mirror', st.facing === 'user');
+}
+refreshUI();
+
+/* ---------- canvas sizing (the drawing only grows, so rotating a phone or resizing never cuts it off) ---------- */
+const DPR = Math.min(2, devicePixelRatio || 1);
+let PW = 0, PH = 0;
+function fit(){
+  const w = innerWidth, h = innerHeight;
+  over.width = Math.round(w*DPR); over.height = Math.round(h*DPR);
+  octx.setTransform(DPR,0,0,DPR,0,0);
+  if (w > PW || h > PH){
+    const tmp = document.createElement('canvas');
+    tmp.width = paint.width; tmp.height = paint.height;
+    if (tmp.width) tmp.getContext('2d').drawImage(paint, 0, 0);
+    PW = Math.max(PW, w); PH = Math.max(PH, h);
+    paint.width = Math.round(PW*DPR); paint.height = Math.round(PH*DPR);
+    paint.style.width = PW + 'px'; paint.style.height = PH + 'px';
+    pctx.setTransform(DPR,0,0,DPR,0,0);
+    if (tmp.width) pctx.drawImage(tmp, 0, 0, tmp.width/DPR, tmp.height/DPR);
+  }
+}
+fit(); addEventListener('resize', fit);
+
+/* ---------- actions ---------- */
+const undoStack = [], UNDO_MAX = MOBILE ? 8 : 20;
+function pushUndo(){
+  const c = document.createElement('canvas');
+  c.width = paint.width; c.height = paint.height;
+  c.getContext('2d').drawImage(paint, 0, 0);
+  undoStack.push(c); if (undoStack.length > UNDO_MAX) undoStack.shift();
+}
+function wipe(){ pctx.save(); pctx.setTransform(1,0,0,1,0,0); pctx.clearRect(0,0,paint.width,paint.height); pctx.restore(); }
+function act(a){
+  const [k, v] = a.split(':');
+  if (k === 'color'){ st.color = v; st.erase = false; }
+  else if (k === 'size'){ st.size = SIZES[(SIZES.indexOf(st.size) + 1) % SIZES.length]; }
+  else if (k === 'erase'){ st.erase = !st.erase; }
+  else if (k === 'neon'){ st.neon = !st.neon; }
+  else if (k === 'undo'){ const c = undoStack.pop(); if (c){ wipe(); pctx.save(); pctx.setTransform(1,0,0,1,0,0); pctx.drawImage(c,0,0); pctx.restore(); } }
+  else if (k === 'clear'){ pushUndo(); wipe(); }
+  else if (k === 'save'){ save(); }
+  else if (k === 'cam'){ st.cam = (st.cam + 1) % CAMS.length; }
+  else if (k === 'flip' && cams.length > 1){
+    const i = cams.findIndex(c => c.deviceId === st.camId);
+    st.camId = cams[(i + 1) % cams.length].deviceId;
+    openCamera().catch(e => { console.error(e); status('', cameraError(e)); });
+  }
+  else if (k === 'full'){ (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(()=>{}); }
+  remember(); refreshUI();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act); });
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z'){ e.preventDefault(); act('undo'); }
+  else if (!e.ctrlKey && !e.metaKey && k === 'e') act('erase');
+});
+
+function save(){
+  const W = Math.round(innerWidth*DPR), H = Math.round(innerHeight*DPR);
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const o = out.getContext('2d');
+  o.fillStyle = '#0b0a14'; o.fillRect(0,0,W,H);
+  if (video.videoWidth && CAMS[st.cam][0] > 0){
+    const vw = video.videoWidth, vh = video.videoHeight, s = Math.max(W/vw, H/vh), dw = vw*s, dh = vh*s;
+    o.save(); o.globalAlpha = CAMS[st.cam][0];
+    if (st.facing === 'user'){ o.translate(W,0); o.scale(-1,1); }
+    o.drawImage(video, (W-dw)/2, (H-dh)/2, dw, dh); o.restore();
+  }
+  o.drawImage(paint, 0, 0);
+  const a = document.createElement('a');
+  a.download = 'air-draw-' + new Date().toLocaleString('sv').replace(/[: ]/g,'-') + '.png';
+  a.href = out.toDataURL('image/png'); document.body.append(a); a.click(); a.remove();
+}
+
+/* ---------- drawing ---------- */
+let last = null, lastMid = null, hue = 0;
+function strokeTo(p){
+  if (!last){ pushUndo(); last = lastMid = p; }
+  const col = st.color === 'rainbow' ? `hsl(${hue = (hue + 4) % 360} 100% 62%)` : st.color;
+  const m = { x:(last.x+p.x)/2, y:(last.y+p.y)/2 };
+  pctx.save();
+  pctx.lineCap = pctx.lineJoin = 'round';
+  if (st.erase){ pctx.globalCompositeOperation = 'destination-out'; pctx.lineWidth = st.size*2.5; pctx.strokeStyle = '#000'; }
+  else { pctx.lineWidth = st.size; pctx.strokeStyle = col; if (st.neon){ pctx.shadowColor = col; pctx.shadowBlur = st.size*.9; } }
+  pctx.beginPath(); pctx.moveTo(lastMid.x, lastMid.y);
+  if (last === p) pctx.lineTo(p.x + .01, p.y); else pctx.quadraticCurveTo(last.x, last.y, m.x, m.y);
+  pctx.stroke(); pctx.restore();
+  lastMid = m; last = p;
+}
+function endStroke(){ last = lastMid = null; }
+
+/* touch / mouse drawing works too */
+let pointerDown = false;
+over.addEventListener('pointerdown', e => { pointerDown = true; over.setPointerCapture(e.pointerId); strokeTo({x:e.clientX, y:e.clientY}); });
+over.addEventListener('pointermove', e => { if (pointerDown) strokeTo({x:e.clientX, y:e.clientY}); });
+for (const ev of ['pointerup','pointercancel']) over.addEventListener(ev, () => { pointerDown = false; endStroke(); });
+
+/* ---------- smoothing: One Euro filter (steady when slow, responsive when fast) ---------- */
+function oneEuro(minCut = 1.2, beta = .008, dCut = 1){
+  let x = null, dx = 0, t0 = 0;
+  const a = (c, dt) => 1 / (1 + 1 / (2*Math.PI*c*dt));
+  return { reset(){ x = null; dx = 0; }, f(v, t){
+    if (x === null){ x = v; t0 = t; return v; }
+    const dt = Math.max(.001, (t - t0) / 1000); t0 = t;
+    dx += a(dCut, dt) * ((v - x)/dt - dx);
+    x += a(minCut + beta*Math.abs(dx), dt) * (v - x);
+    return x;
+  } };
+}
+const fx = oneEuro(), fy = oneEuro();
+
+/* ---------- gesture reading ----------
+   Each finger's bend is the sum of its three joint angles, measured in real 3D (world landmarks),
+   so it works whichever way the hand is turned. Separate up/down thresholds stop flicker. */
+const FING = [[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
+const UP_BELOW = 80, DOWN_ABOVE = 110;
+const fUp = [false,false,false,false];
+const sub = (a,b) => ({ x:a.x-b.x, y:a.y-b.y, z:(a.z||0)-(b.z||0) });
+function ang(u, v){
+  const d = u.x*v.x + u.y*v.y + u.z*v.z, n = Math.hypot(u.x,u.y,u.z) * Math.hypot(v.x,v.y,v.z) || 1;
+  return Math.acos(Math.max(-1, Math.min(1, d/n))) * 57.2958;
+}
+function readFingers(W){
+  FING.forEach(([m,p,d,t], i) => {
+    const bend = ang(sub(W[m],W[0]), sub(W[p],W[m])) + ang(sub(W[p],W[m]), sub(W[d],W[p])) + ang(sub(W[d],W[p]), sub(W[t],W[d]));
+    if (bend < UP_BELOW) fUp[i] = true; else if (bend > DOWN_ABOVE) fUp[i] = false;
+  });
+  fUp.forEach((u,i) => bars[i].classList.toggle('up', u));
+}
+function gesture(){
+  const [i, m, r, p] = fUp;
+  if (i && !m && !r) return 'draw';
+  if (i && m && !(r && p)) return 'hover';   // peace sign; a half-raised ring finger is fine
+  return 'idle';                              // fist or open hand
+}
+
+/* ---------- hand tracking loop ---------- */
+let landmarker = null, result = null, lastVT = -1, lastT = performance.now(), lostAt = 0;
+let cursor = null, mode = 'none', pending = 'none', pendingN = 0;
+let hotEl = null, hotT = 0, hotDone = false;
+const DWELL = 500;
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+
+function toScreen(lm){
+  const vw = video.videoWidth, vh = video.videoHeight, W = innerWidth, H = innerHeight;
+  const s = Math.max(W/vw, H/vh), dw = vw*s, dh = vh*s;
+  const x = st.facing === 'user' ? 1 - lm.x : lm.x;
+  return { x:(W-dw)/2 + x*dw, y:(H-dh)/2 + lm.y*dh };
+}
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+
+function setHot(el, dt){
+  if (el !== hotEl){
+    if (hotEl){ hotEl.style.setProperty('--p', 0); hotEl.classList.remove('hot'); }
+    hotEl = el; hotT = 0; hotDone = false;
+    if (el) el.classList.add('hot');
+  }
+  if (!el || hotDone) return;
+  hotT += dt;
+  const p = Math.min(1, hotT / DWELL);
+  el.style.setProperty('--p', p);
+  if (p >= 1){ hotDone = true; el.style.setProperty('--p', 0); act(el.dataset.act); }
+}
+function status(cls, text){ pill.className = cls; if (modeEl.textContent !== text) modeEl.textContent = text; }
+
+function frame(){
+  requestAnimationFrame(frame);
+  const now = performance.now(), dt = Math.min(100, now - lastT); lastT = now;
+  let fresh = false;
+  if (landmarker && video.readyState >= 2 && video.currentTime !== lastVT){
+    lastVT = video.currentTime;
+    try { result = landmarker.detectForVideo(video, now); fresh = true; } catch (e){ console.error(e); }
+  }
+  octx.clearRect(0, 0, innerWidth, innerHeight);
+  const L = result?.landmarks?.[0];
+  if (!L){
+    if (cursor){ cursor = null; lostAt = now; fx.reset(); fy.reset(); }
+    endStroke(); setHot(null, dt); mode = pending = 'none'; pendingN = 0;
+    fUp.fill(false); bars.forEach(b => b.classList.remove('up'));
+    if (landmarker) status('', now - lostAt > 4000 ? 'Show your hand — good light helps' : 'Show your hand to the camera');
+    return;
+  }
+
+  if (fresh){
+    readFingers(result.worldLandmarks?.[0] || L);
+    const g = gesture();
+    if (g === pending) pendingN++; else { pending = g; pendingN = 1; }
+    if (pendingN >= (g === 'draw' ? 3 : 2)) mode = pending;   // a bit more sure before drawing
+    const raw = toScreen(L[8]);
+    cursor = { x: fx.f(raw.x, now), y: fy.f(raw.y, now) };
+  }
+  if (!cursor) return;
+
+  const el = mode === 'idle' || mode === 'none' ? null : document.elementFromPoint(cursor.x, cursor.y)?.closest('[data-act]') || null;
+  setHot(el, dt);
+  if (mode === 'draw' && !el){ if (fresh) strokeTo(cursor); } else endStroke();
+
+  // hand skeleton
+  const S = L.map(toScreen);
+  octx.strokeStyle = 'rgba(255,255,255,.28)'; octx.lineWidth = 2;
+  octx.beginPath(); for (const [a,b] of BONES){ octx.moveTo(S[a].x,S[a].y); octx.lineTo(S[b].x,S[b].y); } octx.stroke();
+  octx.fillStyle = 'rgba(255,255,255,.5)';
+  for (const p of S){ octx.beginPath(); octx.arc(p.x, p.y, 2.5, 0, 7); octx.fill(); }
+
+  // cursor
+  const col = st.erase ? '#fff' : st.color === 'rainbow' ? `hsl(${hue} 100% 62%)` : st.color;
+  octx.lineWidth = 3;
+  if (mode === 'draw'){
+    const r = (st.erase ? st.size*2.5 : st.size)/2 + 4;
+    octx.strokeStyle = '#fff'; octx.beginPath(); octx.arc(cursor.x, cursor.y, r, 0, 7); octx.stroke();
+    if (!st.erase){ octx.fillStyle = col; octx.beginPath(); octx.arc(cursor.x, cursor.y, Math.max(2, r-4), 0, 7); octx.fill(); }
+    status(el ? 'hover' : 'draw', el ? 'Hold to pick…' : st.erase ? 'Erasing' : 'Drawing');
+  } else if (mode === 'hover'){
+    octx.strokeStyle = 'rgba(46,230,255,.6)'; octx.beginPath(); octx.moveTo(S[8].x,S[8].y); octx.lineTo(S[12].x,S[12].y); octx.stroke();
+    octx.strokeStyle = col; octx.setLineDash([6,6]);
+    octx.beginPath(); octx.arc(cursor.x, cursor.y, 20, 0, 7); octx.stroke(); octx.setLineDash([]);
+    status('hover', el ? 'Hold to pick…' : 'Moving — not drawing');
+  } else {
+    octx.fillStyle = 'rgba(255,255,255,.6)'; octx.beginPath(); octx.arc(cursor.x, cursor.y, 6, 0, 7); octx.fill();
+    status('', 'Paused — point one finger to draw');
+  }
+}
+
+/* ---------- camera + model ---------- */
+let cams = [];
+async function listCams(){
+  try { cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId); } catch { cams = []; }
+  $('#t-flip').hidden = cams.length < 2;
+}
+const cameraError = e =>
+  e?.name === 'NotAllowedError' ? 'Camera permission was blocked. Allow the camera for this page, then try again.'
+  : e?.name === 'NotReadableError' ? 'Your camera is busy: another app or browser tab is using it. Close that (another Air Draw window or tab, Zoom, Discord, the Camera app…), then try again.'
+  : e?.name === 'NotFoundError' ? 'No camera was found.'
+  : 'Couldn\'t start: ' + (e?.message || e);
+async function openCamera(){
+  if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+  const size = MOBILE ? { width:{ideal:640}, height:{ideal:480} } : { width:{ideal:1280}, height:{ideal:720} };
+  const pick = st.camId && cams.some(c => c.deviceId === st.camId) ? { deviceId:{ exact:st.camId } } : { facingMode:'user' };
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ ...size, ...pick } }); }
+  catch (e){
+    if (!pick.deviceId || e?.name !== 'OverconstrainedError') throw e;
+    st.camId = null; stream = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ ...size, facingMode:'user' } });
+  }
+  video.srcObject = stream; await video.play();
+  const track = stream.getVideoTracks()[0], set = track.getSettings();
+  st.camId = set.deviceId || st.camId;
+  st.facing = set.facingMode === 'environment' || /back|rear/i.test(track.label) ? 'environment' : 'user';
+  lastVT = -1; result = null;
+  remember(); refreshUI();
+}
+async function start(){
+  const btn = $('#start'); btn.disabled = true;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('This browser can\'t use the camera here. On a phone the page must be opened from an https:// address.'), { name:'NoCamera' });
+    msg.textContent = 'Asking for your camera…';
+    await listCams();
+    await openCamera();
+    await listCams();
+    msg.textContent = 'Loading hand tracking…';
+    const { FilesetResolver, HandLandmarker } = await import(SRC.lib);
+    const files = await FilesetResolver.forVisionTasks(SRC.wasm);
+    const opts = d => ({ baseOptions:{ modelAssetPath:SRC.model, delegate:d }, runningMode:'VIDEO', numHands:1,
+      minHandDetectionConfidence:.55, minHandPresenceConfidence:.5, minTrackingConfidence:.5 });
+    try { landmarker = await HandLandmarker.createFromOptions(files, opts('GPU')); }
+    catch { landmarker = await HandLandmarker.createFromOptions(files, opts('CPU')); }
+    $('#intro').remove();
+  } catch (e){
+    console.error(e);
+    btn.disabled = false; btn.textContent = 'Try again';
+    msg.textContent = cameraError(e) + ' ';
+    const a = document.createElement('a'); a.href = '#'; a.textContent = 'Draw with ' + (MOBILE ? 'your finger on the screen' : 'the mouse') + ' instead';
+    a.onclick = ev => { ev.preventDefault(); $('#intro').remove(); status('', MOBILE ? 'Touch mode — draw on the screen' : 'Mouse mode — click and drag'); };
+    msg.append(a);
+  }
+}
+$('#start').addEventListener('click', start);
+status('', 'Starting…');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

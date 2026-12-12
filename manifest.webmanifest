@@ -1,0 +1,11 @@
+{
+  "name": "Air Draw",
+  "short_name": "Air Draw",
+  "description": "Draw in the air with your hand",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0b0a14",
+  "theme_color": "#0b0a14",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
